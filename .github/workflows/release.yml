@@ -1,0 +1,42 @@
+name: Release
+
+# 推送 v* 标签即自动：跑测试 → 构建 .app → 打包 DMG → 创建 GitHub Release。
+# 使用仓库自带的 GITHUB_TOKEN，无需配置任何个人凭据。
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: swift --version && sw_vers
+
+      - name: Run tests
+        run: swift test
+
+      - name: Build app and DMG
+        run: ./scripts/package.sh
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          NOTES="docs/release-notes-${TAG}.md"
+          if [ -f "$NOTES" ]; then
+            gh release create "$TAG" dist/WallPaper-*.dmg \
+              --title "WallPaper ${TAG}" \
+              --notes-file "$NOTES"
+          else
+            gh release create "$TAG" dist/WallPaper-*.dmg \
+              --title "WallPaper ${TAG}" \
+              --generate-notes
+          fi
